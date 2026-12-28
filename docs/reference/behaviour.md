@@ -1,6 +1,6 @@
 # Behaviour reference
 
-This page describes the current implementation contract. For signatures and class details, open the [JavaDoc](https://www.egothor.org/conflux/javadoc/).
+This page covers `CtxInterface` and the registry in `Ctx`. For revisioned snapshots and subscriptions, see the [shared context reference](shared-context.md). For signatures and class details, open the [JavaDoc](https://www.egothor.org/conflux/javadoc/).
 
 ## Values and keys
 

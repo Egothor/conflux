@@ -71,8 +71,17 @@ javadoc {
     source = sourceSets.main.allJava}
 
 tasks.named('test') {
-    // Use JUnit Platform for unit tests.
     useJUnitPlatform()
+
+    // C12 compiles against the published layout. D01–D08 need the full test
+    // classpath because Gradle loads test classes outside the worker's classpath.
+    def productionJar = tasks.named('jar', Jar)
+    dependsOn(productionJar)
+    inputs.file(productionJar.flatMap { it.archiveFile })
+    doFirst {
+        systemProperty 'conflux.jar', productionJar.get().archiveFile.get().asFile.absolutePath
+        systemProperty 'conflux.testClasspath', classpath.asPath
+    }
 }
 
 // A local Maven layout is bundled by GitHub Actions for the Central Publisher API.

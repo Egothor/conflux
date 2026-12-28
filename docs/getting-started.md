@@ -54,6 +54,8 @@ The first `put` stores the value and invokes the listener on the calling thread.
 
 ## Choose the next step
 
+For an initial snapshot on subscription or an atomic update based on a revision, follow the [shared context guide](guide/shared-context.md).
+
 Read [Contexts and events](guide/context-and-events.md) to decide how your components share scope and ownership. Consult the [behaviour reference](reference/behaviour.md) before relying on equality, error handling or concurrent access.
 
 Documentation owner: Conflux maintainers · Reviewed: 18 October 2026 · Next review: 18 January 2027.

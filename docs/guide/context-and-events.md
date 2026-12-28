@@ -1,6 +1,6 @@
 # Contexts and events
 
-A context owns a set of named values and listener registrations. Use it where several components need to exchange state without holding direct references to one another.
+This guide covers the default and named contexts exposed through `CtxInterface`. For a context with an explicit lifetime, initial snapshots and conditional writes, see [Shared context with revisions](shared-context.md).
 
 ## Choose a context boundary
 

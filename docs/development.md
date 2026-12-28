@@ -10,7 +10,9 @@ From the repository root:
 ./gradlew clean check
 ```
 
-The build runs JUnit tests and PMD checks. Tests under `src/test/java/conflux` cover stored values, key type consistency, change notifications, array equality and context isolation.
+The build runs JUnit tests and PMD checks. The shared context tests cover revision conflicts, subscription lifetimes, error handling and transfer of snapshots to an application thread.
+
+The `check` task also runs the consumer compatibility check (C12) and the isolated concurrency scenarios (D01–D08). C12 compiles and runs a consumer against the production JAR and checks that the implementation class is inaccessible. Each concurrency scenario runs in its own JVM with a ten-second limit. On timeout, inspect the thread dump for the scenario that failed.
 
 ## Preview the manual
 
@@ -46,6 +48,6 @@ Maven Central publishing remains part of the separate release workflow. See the 
 
 ## Maintain these pages
 
-Update behaviour guidance alongside API changes. Run the strict documentation build and regenerate JavaDoc before submitting changes. Check code examples against the current implementation, retain strong references in listener examples and review the rendered pages for readable code, tables and navigation.
+Update behaviour guidance alongside API changes. Run the strict documentation build and regenerate JavaDoc before submitting changes. Compile the examples against the current library. Keep strong references to named-context listeners and close shared-context subscriptions explicitly. Review the rendered pages for readable code, tables and navigation.
 
 Documentation owner: Conflux maintainers · Reviewed: 18 October 2026 · Next review: 18 January 2027.

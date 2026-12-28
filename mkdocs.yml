@@ -53,6 +53,8 @@ nav:
   - Get started: getting-started.md
   - Guide:
       - Context and events: guide/context-and-events.md
+      - Shared context with revisions: guide/shared-context.md
       - Behaviour and guarantees: reference/behaviour.md
+      - Shared context reference: reference/shared-context.md
   - JavaDoc: https://www.egothor.org/conflux/javadoc/
   - Development: development.md

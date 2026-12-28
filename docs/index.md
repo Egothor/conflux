@@ -10,7 +10,7 @@ hide:
 
 # Shared state. Connected components.
 
-Conflux combines a named, typed context with value-change notifications. Share data between Java components and let each component react through a small, explicit API.
+Conflux lets Java components share typed values and react to changes. Choose a named context for event notifications or a shared context for revisioned snapshots and conditional updates.
 
 [Get started](getting-started.md){ .md-button .md-button--primary }
 [Explore the JavaDoc](https://www.egothor.org/conflux/javadoc/){ .md-button }
@@ -37,7 +37,7 @@ context.put(query, "information retrieval");
 context.removeListener(query, onQuery);
 ```
 
-Keep a strong reference to the context and its listeners for as long as they are needed: the named-context registry and listener registrations use weak references.
+Keep a strong reference to the named context and its listeners for as long as they are needed. The registry and listener registrations use weak references.
 
 <div class="grid cards" markdown>
 
@@ -58,6 +58,12 @@ Keep a strong reference to the context and its listeners for as long as they are
     Look up equality, notification, removal and concurrency behaviour.
 
     [Behaviour reference →](reference/behaviour.md)
+
+- **Update a value by revision**
+
+    Subscribe to the current state and reject an edit when another component has already changed it.
+
+    [Shared context with revisions →](guide/shared-context.md)
 
 - **Build and contribute**
 
