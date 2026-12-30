@@ -35,87 +35,117 @@
 package conflux;
 
 /**
- * A type-safe, thread-safe context interface for storing and retrieving
- * key-value pairs.
+ * Shares typed values and change notifications within one context.
  *
- * Implementations of this interface support:
- * <ul>
- * <li>Recording type-safe associations between keys and values</li>
- * <li>Automatic listener notification when a value changes</li>
- * <li>Context isolation (e.g., per name or use case)</li>
- * </ul>
+ * <p>Key names identify entries independently in each context. The first
+ * successful write or non-null listener registration binds a name to its
+ * declared class. Reads, writes and registrations require the same class,
+ * even when a listener has reserved the name before the first write.
  *
- * This interface is sealed to only permit known, safe implementations.
+ * <p>Use {@link #remove(Key)} or {@link #clear()} to release bindings.
+ * Removing the last listener also releases a name with no stored value.
+ * Individual operations are thread-safe. Coordinate sequences of calls
+ * that must act as a unit.
  *
  * @see Key
  * @see Listener
- * 
+ *
  * @author Leo Galambos
  */
 public sealed interface CtxInterface permits Ctx, CtxInstance {
 
     /**
-     * Stores or updates the value for a given key. If the key is used for the first
-     * time, its type is recorded. If the key has been used before with a different
-     * type, an exception will be thrown.
+     * Stores a value and binds the name to the declared type in this context.
      *
-     * After setting the value, any registered listeners for that key will be
-     * notified (if the value was modified).
+     * <p>Every successful write stores the value. Equal values under
+     * {@link java.util.Objects#deepEquals(Object, Object)} suppress
+     * notification. Otherwise listeners run synchronously in registration
+     * order after storage.
+     * A callback failure reaches the caller and skips later listeners.
+     * The new value remains stored.
      *
-     * @param key   the key
+     * @param key the key whose declared type must match any existing binding
      * @param value the value to store
-     * @param <T>   the type of the value
-     * @throws IllegalStateException if the key is reused with a different type
+     * @param <T> the declared value type
+     * @throws IllegalStateException if the name has a different bound type
+     * @throws NullPointerException if the key, name, type or value is null
      */
     <T> void put(Key<T> key, T value);
 
     /**
-     * Retrieves the value for the given key, or {@code null} if not set.
+     * Returns the value stored under the given name in this context.
      *
-     * @param key the key
-     * @param <T> the type
-     * @return the stored value or null
+     * <p>Reading an unknown name leaves it unbound. A listener can bind
+     * the name before the first value is stored.
+     *
+     * @param key the key whose declared type must match any existing binding
+     * @param <T> the declared value type
+     * @return the stored value, or {@code null} if no value is stored
+     * @throws IllegalStateException if the name has a different type,
+     *         even when no value is stored
+     * @throws NullPointerException if the key or its name is null
      */
     <T> T get(Key<T> key);
 
     /**
-     * Checks if a value exists for the given key.
+     * Checks whether a value is stored under the given name.
      *
-     * @param key the key
+     * <p>Only the name matters for this operation.
+     *
+     * @param key the key identifying the name
      * @return true if a value is present
+     * @throws NullPointerException if the key or its name is null
      */
     boolean contains(Key<?> key);
 
     /**
-     * Removes the value and any listeners for the given key.
+     * Removes the value, listeners and type binding without notification.
      *
-     * @param key the key
-     * @return the removed value, or null if absent
+     * <p>Only the name matters for this operation.
+     *
+     * @param key the key identifying the name
+     * @return the removed value, or {@code null} if absent
+     * @throws NullPointerException if the key or its name is null
      */
     Object remove(Key<?> key);
 
     /**
-     * Clears all keys and listeners from the context.
+     * Clears all values, listeners and type bindings in this context.
+     *
+     * <p>Clearing sends no notifications. Each name becomes available
+     * for reuse with any declared type.
      */
     void clear();
 
     /**
-     * Registers a listener to be notified whenever the value for the key changes.
-     * The listener is weakly referenced to avoid preventing its garbage collection.
+     * Registers a weakly referenced listener for future changes and binds
+     * the name to the declared type in this context.
      *
-     * @param key      the key
-     * @param listener the listener
-     * @param <T>      the type
+     * <p>Keep a strong reference to the listener while it is needed.
+     * Registration sends no initial value. Each registration receives
+     * a separate callback for a change.
+     *
+     * @param key the key whose declared type must match any existing binding
+     * @param listener the listener to register, or {@code null} to skip
+     * @param <T> the declared value type
+     * @throws IllegalStateException if a non-null listener conflicts
+     *         with the bound type
+     * @throws NullPointerException if the key or name is null, or if
+     *         the type is null for a non-null listener
      */
     <T> void addListener(Key<T> key, Listener<T> listener);
 
     /**
-     * Unregisters a previously registered listener for the key.
+     * Removes matching registrations by equality and clears dead references.
+     * If no registrations or value remain, the name becomes available
+     * for another type.
      *
-     * @param key      the key
-     * @param listener the listener to remove
-     * @param <T>      the type
+     * <p>Only the name matters for this operation.
+     *
+     * @param key the key identifying the name
+     * @param listener the listener to remove, or {@code null} for cleanup
+     * @param <T> the declared value type
+     * @throws NullPointerException if the key or its name is null
      */
     <T> void removeListener(Key<T> key, Listener<T> listener);
-
 }

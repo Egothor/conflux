@@ -40,7 +40,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.ref.Reference;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -107,6 +113,124 @@ public class CtxTest {
         });
         assertTrue(ex.getMessage().contains("already associated with type"));
         System.out.println("...ok");
+    }
+
+    @Test
+    void listenerBindsTypeBeforeFirstWrite() {
+        Key<String> text = Key.of("count", String.class);
+        var received = new ArrayList<Integer>();
+        Listener<Integer> listener = received::add;
+        Ctx.INSTANCE.addListener(intKey, listener);
+
+        assertThrows(IllegalStateException.class, () -> Ctx.INSTANCE.addListener(text, value -> {}));
+        assertThrows(IllegalStateException.class, () -> Ctx.INSTANCE.get(text));
+        assertThrows(IllegalStateException.class, () -> Ctx.INSTANCE.put(text, "wrong"));
+        assertNull(Ctx.INSTANCE.get(intKey));
+        Ctx.INSTANCE.put(intKey, 1);
+        assertEquals(List.of(1), received);
+        Reference.reachabilityFence(listener);
+    }
+
+    @Test
+    void storedValueRejectsConflictingRegistrationReadAndWrite() {
+        Key<String> text = Key.of("count", String.class);
+        Ctx.INSTANCE.put(intKey, 1);
+        var received = new ArrayList<Integer>();
+        Listener<Integer> listener = received::add;
+        Ctx.INSTANCE.addListener(intKey, listener);
+
+        assertThrows(IllegalStateException.class, () -> Ctx.INSTANCE.addListener(text, value -> {}));
+        assertThrows(IllegalStateException.class, () -> Ctx.INSTANCE.get(text));
+        assertThrows(IllegalStateException.class, () -> Ctx.INSTANCE.put(text, "wrong"));
+        assertEquals(1, Ctx.INSTANCE.get(intKey));
+        Ctx.INSTANCE.put(intKey, 2);
+        assertEquals(List.of(2), received);
+        Reference.reachabilityFence(listener);
+    }
+
+    @Test
+    void lastUnregistrationReleasesOnlyAnUnwrittenName() {
+        Key<String> text = Key.of("count", String.class);
+        Listener<Integer> first = value -> {};
+        Listener<Integer> second = value -> {};
+        Ctx.INSTANCE.addListener(intKey, first);
+        Ctx.INSTANCE.addListener(intKey, second);
+        Ctx.INSTANCE.removeListener(intKey, first);
+        assertThrows(IllegalStateException.class, () -> Ctx.INSTANCE.put(text, "wrong"));
+        Ctx.INSTANCE.removeListener(intKey, second);
+        assertNull(Ctx.INSTANCE.get(intKey));
+        Ctx.INSTANCE.put(text, "new");
+        Listener<String> written = value -> {};
+        Ctx.INSTANCE.addListener(text, written);
+        Ctx.INSTANCE.removeListener(text, written);
+        assertThrows(IllegalStateException.class, () -> Ctx.INSTANCE.get(intKey));
+        assertEquals("new", Ctx.INSTANCE.get(text));
+    }
+
+    @Test
+    void removalReleasesTypeAndOldListeners() {
+        var received = new ArrayList<Integer>();
+        Listener<Integer> listener = received::add;
+        Ctx.INSTANCE.addListener(intKey, listener);
+        Ctx.INSTANCE.put(intKey, 1);
+        assertEquals(1, Ctx.INSTANCE.remove(intKey));
+        Key<String> text = Key.of("count", String.class);
+        Ctx.INSTANCE.put(text, "new");
+        assertEquals("new", Ctx.INSTANCE.get(text));
+        assertEquals(List.of(1), received);
+        Reference.reachabilityFence(listener);
+    }
+
+    @Test
+    void contextsBindSameNameIndependently() {
+        CtxInterface first = new CtxInstance();
+        CtxInterface second = new CtxInstance();
+        Key<String> text = Key.of("count", String.class);
+        first.put(intKey, 1);
+        second.put(text, "new");
+        assertThrows(IllegalStateException.class, () -> first.get(text));
+        assertThrows(IllegalStateException.class, () -> second.get(intKey));
+        first.clear();
+        first.put(text, "other");
+        assertEquals("new", second.get(text));
+    }
+
+    @Test
+    void concurrentRegistrationAndWriteAcceptExactlyOneType() throws Exception {
+        CtxInterface context = new CtxInstance();
+        Key<String> text = Key.of("count", String.class);
+        Listener<Integer> listener = value -> {};
+        var start = new CyclicBarrier(2);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var registered = workers.submit(() -> {
+                start.await(5, TimeUnit.SECONDS);
+                try {
+                    context.addListener(intKey, listener);
+                    return true;
+                } catch (IllegalStateException conflict) {
+                    return false;
+                }
+            });
+            var written = workers.submit(() -> {
+                start.await(5, TimeUnit.SECONDS);
+                try {
+                    context.put(text, "new");
+                    return true;
+                } catch (IllegalStateException conflict) {
+                    return false;
+                }
+            });
+            boolean registrationWon = registered.get(5, TimeUnit.SECONDS);
+            assertEquals(!registrationWon, written.get(5, TimeUnit.SECONDS));
+            if (registrationWon) {
+                assertNull(context.get(intKey));
+                assertThrows(IllegalStateException.class, () -> context.get(text));
+            } else {
+                assertEquals("new", context.get(text));
+                assertThrows(IllegalStateException.class, () -> context.get(intKey));
+            }
+        }
+        Reference.reachabilityFence(listener);
     }
 
     @Test

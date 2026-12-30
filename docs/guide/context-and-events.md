@@ -25,7 +25,9 @@ Use `removeContext(name)` when that scope ends. It removes the registry entry an
 
 Create a key with `Key.of(name, type)`. Its generic type helps Java check normal `put` and `get` calls. Give each concept a stable name and a single agreed class, ideally in a shared constants class.
 
-Key equality uses the **name alone**. Two separately created keys named `progress` address the same entry even if their class declarations differ. On `put`, a context records the declared class for that name and rejects a different class with `IllegalStateException`. Reads and listener registration do not perform that check. Reuse the agreed key rather than creating conflicting declarations.
+Key equality uses the **name alone**. Two separately created keys named `progress` address the same entry even if their class declarations differ. The first successful `put` or `addListener` binds the name to a class in that context. A conflicting `put`, `get` or `addListener` throws `IllegalStateException` immediately. A read of an unknown name leaves it available for any type.
+
+Use `remove` to release the name and discard its registrations. Before the first write, explicitly unregistering the last listener also releases the name.
 
 ## Own the listener lifetime
 

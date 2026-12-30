@@ -8,12 +8,12 @@ This page covers `CtxInterface` and the registry in `Ctx`. For revisioned snapsh
 | --- | --- |
 | `Key.of(name, type)` | Creates a key whose equality and hash code depend on its name. Use a non-null name and class. |
 | `put(key, value)` | Records the declared class for the name, stores the value, then notifies listeners if it changed. A different previously recorded class causes `IllegalStateException`. |
-| `get(key)` | Returns the stored value, or `null` if absent. Does not check the key's declared class. |
+| `get(key)` | Returns the stored value, or `null` if absent. Checks the declared class even for a listener-only name. Reading an unknown name leaves it unbound. |
 | `contains(key)` | Reports whether the context contains a value for the key. |
 | `remove(key)` | Removes the value, recorded type and listener registrations for that name; returns the previous value or `null`. Does not notify listeners. |
 | `clear()` | Clears values, recorded types and all listener registrations. Does not notify listeners. |
 
-The backing value map rejects null keys and values. A key name's recorded class can be reused after `remove` or `clear`. Avoid raw types and unchecked casts: the runtime class check compares key declarations, rather than checking each value with `Class.cast`.
+The first successful write or listener registration binds the name to its exact declared class within the context. A conflicting write, read or registration throws `IllegalStateException` before changing state. Keys and values must be non-null. Passing a null listener to `addListener` skips registration. A key name's recorded class can be reused after `remove` or `clear`. Avoid raw types and unchecked casts: the runtime class check compares key declarations, rather than checking each value with `Class.cast`.
 
 ## Change detection
 
@@ -29,7 +29,7 @@ Mutable values need care. Mutating an object already held in the context does no
 | Initial value | Registration does not deliver the current value. |
 | Lifetime | Listener references are weak; subscribers must retain their own strong references. |
 | Repeated registration | Each call adds a registration; the same live listener can receive repeated callbacks for one change. |
-| Unregistration | Removes registrations matching the listener by equality and cleans dead references. |
+| Unregistration | Removes registrations matching the listener by equality and cleans dead references. If no registrations or value remain, releases the type binding. |
 | Callback failure | Propagates out of `put`; later listeners in that delivery are skipped. The new value has already been stored. |
 | Removal | Removing a value or clearing a context also removes its listener registrations without callbacks. |
 
@@ -41,7 +41,7 @@ Mutable values need care. Mutating an object already held in the context does no
 
 ## Concurrency boundaries
 
-The implementation uses concurrent maps for values, type declarations and named contexts, and copy-on-write lists for listeners. These collections support concurrent access, but the operations spanning them are not a transaction. Do not assume atomic read-modify-write sequences, coordinated `clear` and `put`, or globally ordered notifications across writing threads. Concurrent writers can invoke the same listener concurrently.
+Each context updates its values, type bindings and registrations under one lock. A write captures registrations when storing the value and calls listeners after releasing the lock. A concurrent removal can therefore leave a callback in progress. Separate read and write calls can interleave. Concurrent writers can invoke the same listener concurrently and delivery order can differ from storage order.
 
 Coordinate multi-step application invariants outside the context. Listener implementations must protect their own shared mutable state when writers can run on multiple threads.
 
